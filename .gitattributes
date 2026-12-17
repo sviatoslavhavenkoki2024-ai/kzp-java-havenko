@@ -1,0 +1,9 @@
+# Нормалізуємо завершення рядків у текстових файлах.
+* text=auto eol=lf
+# cmd-скрипти Windows потребують CRLF.
+*.cmd text eol=crlf
+# Бінарні файли не порівнюємо як текст.
+*.jar binary
+*.png binary
+*.jpg binary
+*.docx binary
