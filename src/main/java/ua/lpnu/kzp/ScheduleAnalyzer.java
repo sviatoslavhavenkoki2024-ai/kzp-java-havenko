@@ -14,7 +14,7 @@ import java.util.Locale;
  */
 public final class ScheduleAnalyzer {
 
-    private final List<Lesson> lessons = new ArrayList<>();
+    private final Repository<Lesson> repository = new Repository<>();
     private final List<String> errors = new ArrayList<>();
 
     private ScheduleAnalyzer() {
@@ -35,7 +35,7 @@ public final class ScheduleAnalyzer {
             }
             try {
                 // До списку потрапляє лише повністю перевірений об'єкт.
-                analyzer.lessons.add(Lesson.fromCsv(line));
+                analyzer.repository.add(Lesson.fromCsv(line));
             } catch (IllegalArgumentException e) {
                 analyzer.errors.add("рядок " + (i + 1) + ": " + e.getMessage());
             }
@@ -60,28 +60,28 @@ public final class ScheduleAnalyzer {
 
     /** @return незмінна копія коректних занять */
     public List<Lesson> lessons() {
-        return List.copyOf(lessons);
+        return repository.all();
     }
 
     /** @return кількість коректних записів */
     public int validCount() {
-        return lessons.size();
+        return repository.size();
     }
 
     /** @return сумарна тривалість у хвилинах */
     public long totalDuration() {
-        return lessons.stream().mapToLong(Lesson::durationMin).sum();
+        return repository.all().stream().mapToLong(Lesson::durationMin).sum();
     }
 
     /** @return найменший номер аудиторії або -1, якщо записів немає */
     public int minRoom() {
-        return lessons.stream().mapToInt(Lesson::room).min().orElse(-1);
+        return repository.all().stream().mapToInt(Lesson::room).min().orElse(-1);
     }
 
     /** @return найдовше заняття (перше при рівності) або {@code null} */
     public Lesson longest() {
         // max() при рівності залишає перший елемент – як цикл у ЛР № 1–3.
-        return lessons.stream()
+        return repository.all().stream()
                 .max(Comparator.comparingInt(Lesson::durationMin))
                 .orElse(null);
     }
@@ -99,7 +99,7 @@ public final class ScheduleAnalyzer {
      * @return сума потреб усіх занять
      */
     public ResourceNeed totalResourceNeed() {
-        return lessons.stream()
+        return repository.all().stream()
                 .map(Lesson::resourceNeed)
                 .reduce(ResourceNeed.NONE, ResourceNeed::plus);
     }
@@ -109,7 +109,7 @@ public final class ScheduleAnalyzer {
      * @return кількість занять цього виду
      */
     public long count(LessonKind kind) {
-        return lessons.stream().filter(l -> l.kind() == kind).count();
+        return repository.all().stream().filter(l -> l.kind() == kind).count();
     }
 
     /**
@@ -145,7 +145,7 @@ public final class ScheduleAnalyzer {
         sb.append(String.format(Locale.ROOT, "Сумарна тривалість: %d хв (%.2f год)%n",
                 totalDuration(), totalDuration() / 60.0));
         sb.append("Найменший номер аудиторії: ")
-                .append(lessons.isEmpty() ? "немає" : String.valueOf(minRoom())).append('\n');
+                .append((repository.size() == 0) ? "немає" : String.valueOf(minRoom())).append('\n');
         sb.append("Найдовше заняття: ").append(longestLesson()).append('\n');
         sb.append("Помилкові рядки: ").append(errors.size()).append('\n');
         for (String e : errors) {
@@ -156,7 +156,7 @@ public final class ScheduleAnalyzer {
         for (LessonKind k : LessonKind.values()) {
             sb.append("  ").append(k.label()).append(": ").append(count(k)).append('\n');
         }
-        for (Lesson l : lessons) {
+        for (Lesson l : repository.all()) {
             ResourceNeed n = l.resourceNeed();
             sb.append(String.format(Locale.ROOT, "  [%s] %s: місць %d, комп'ютерів %d, проєкторів %d%n",
                     marker(l), l.subject(), n.seats(), n.computers(), n.projectors()));
@@ -179,29 +179,29 @@ public final class ScheduleAnalyzer {
     public String report(String source, String day, int room, int top) {
         StringBuilder sb = new StringBuilder(report(source));
         sb.append("Запити Stream API:\n");
-        List<Lesson> ofDay = ScheduleQueries.byDay(lessons, day);
+        List<Lesson> ofDay = ScheduleQueries.byDay(repository.all(), day);
         sb.append("  1) Заняття дня «").append(day).append("»: ").append(ofDay.size()).append('\n');
         ofDay.forEach(l -> sb.append("     - пара ").append(periodText(l)).append(": ")
                 .append(l).append('\n'));
         sb.append("  2) Предмети: ")
-                .append(String.join(", ", ScheduleQueries.subjectNames(lessons))).append('\n');
+                .append(String.join(", ", ScheduleQueries.subjectNames(repository.all()))).append('\n');
         sb.append("  3) Кількість занять за викладачем:\n");
-        ScheduleQueries.countByTeacher(lessons).forEach((teacher, n) ->
+        ScheduleQueries.countByTeacher(repository.all()).forEach((teacher, n) ->
                 sb.append("     ").append(teacher).append(": ").append(n).append('\n'));
-        IntSummaryStatistics st = ScheduleQueries.periodStatistics(lessons);
+        IntSummaryStatistics st = ScheduleQueries.periodStatistics(repository.all());
         sb.append(st.getCount() == 0
                 ? "  4) Номер пари: немає даних\n"
                 : String.format(Locale.ROOT,
                         "  4) Номер пари: кількість %d, мін %d, макс %d, середнє %.2f%n",
                         st.getCount(), st.getMin(), st.getMax(), st.getAverage()));
         sb.append("  5) Top-").append(top).append(" (пара ↓, предмет ↑):\n");
-        ScheduleQueries.topByPeriod(lessons, top).forEach(l -> sb.append("     - пара ")
+        ScheduleQueries.topByPeriod(repository.all(), top).forEach(l -> sb.append("     - пара ")
                 .append(l.period()).append(": ").append(l.subject()).append('\n'));
-        Optional<Lesson> found = ScheduleQueries.findByRoom(lessons, room);
+        Optional<Lesson> found = ScheduleQueries.findByRoom(repository.all(), room);
         sb.append("  Пошук за аудиторією ").append(room).append(": ")
                 .append(found.map(Lesson::toString).orElse("не знайдено")).append('\n');
         sb.append("  * День → викладач → кількість:\n");
-        Map<String, Map<String, Long>> nested = ScheduleQueries.countByDayAndTeacher(lessons);
+        Map<String, Map<String, Long>> nested = ScheduleQueries.countByDayAndTeacher(repository.all());
         nested.forEach((d, byTeacher) -> sb.append("     ").append(d).append(": ")
                 .append(byTeacher).append('\n'));
         return sb.toString();
