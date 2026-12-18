@@ -48,6 +48,27 @@ class MainTest {
     }
 
     @Test
+    void streamOptionsChangeQueries() throws Exception {
+        Path in = tmp.resolve("in.csv");
+        Path report = tmp.resolve("r.txt");
+        Files.writeString(in, "subject;teacher;day;room;durationMin;kind;period\n"
+                + "БД;Коваль;Середа;10;90;лекція;2\n", StandardCharsets.UTF_8);
+        int code = Main.run(new String[] {"--input", in.toString(), "--output", report.toString(),
+            "--day", "Середа", "--room", "10", "--top", "1"}, out, err);
+        assertEquals(0, code);
+        String text = Files.readString(report, StandardCharsets.UTF_8);
+        assertTrue(text.contains("Заняття дня «Середа»: 1"));
+        assertTrue(text.contains("Пошук за аудиторією 10: БД"));
+        assertTrue(text.contains("Top-1"));
+    }
+
+    @Test
+    void negativeTopIsRejected() {
+        assertEquals(2, Main.run(new String[] {"--top", "-1"}, out, err));
+        assertEquals(2, Main.run(new String[] {"--room", "abc"}, out, err));
+    }
+
+    @Test
     void missingFileReturnsError() {
         int code = Main.run(new String[] {"--input", tmp.resolve("nope.csv").toString()}, out, err);
         assertEquals(1, code);

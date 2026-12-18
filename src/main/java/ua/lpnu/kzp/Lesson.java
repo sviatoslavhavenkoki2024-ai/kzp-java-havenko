@@ -14,12 +14,19 @@ public abstract sealed class Lesson permits Lecture, Practice {
 
     /** Кількість обов'язкових полів у рядку CSV. */
     public static final int FIELD_COUNT = 5;
+    /** Найбільша кількість полів: обов'язкові + kind + period. */
+    public static final int MAX_FIELD_COUNT = 7;
+    /** Значення {@link #period()} для записів без номера пари (формат ЛР № 1–3). */
+    public static final int NO_PERIOD = 0;
+    /** Найбільший номер пари. */
+    public static final int MAX_PERIOD = 8;
 
     private final String subject;
     private final String teacher;
     private final String day;
     private final int room;
     private final int durationMin;
+    private final int period;
 
     /**
      * Перевіряє спільні інваріанти всіх видів занять.
@@ -33,25 +40,43 @@ public abstract sealed class Lesson permits Lecture, Practice {
      * @throws IllegalArgumentException якщо порушено інваріант
      */
     protected Lesson(String subject, String teacher, String day, int room, int durationMin) {
+        this(requireText(subject, "subject"), requireText(teacher, "teacher"),
+                requireText(day, "day"), requirePositive(room, "room"),
+                requirePositive(durationMin, "durationMin"), NO_PERIOD, true);
+    }
+
+    /**
+     * Перевіряє спільні інваріанти, зокрема номер пари.
+     *
+     * @param subject     назва предмета, не порожня
+     * @param teacher     викладач, не порожній
+     * @param day         день тижня, не порожній
+     * @param room        номер аудиторії, більший за 0
+     * @param durationMin тривалість у хвилинах, більша за 0
+     * @param period      номер пари 1..8 або {@link #NO_PERIOD}
+     */
+    protected Lesson(String subject, String teacher, String day, int room, int durationMin,
+            int period) {
         // Перевірки виконуються під час обчислення аргументів this(...), тобто до створення
         // об'єкта: частково ініціалізований екземпляр не з'являється (SpotBugs CT_CONSTRUCTOR_THROW).
         this(requireText(subject, "subject"), requireText(teacher, "teacher"),
                 requireText(day, "day"), requirePositive(room, "room"),
-                requirePositive(durationMin, "durationMin"), true);
+                requirePositive(durationMin, "durationMin"), requirePeriod(period), true);
     }
 
     /* Приймає вже перевірені значення; параметр validated лише розрізняє сигнатури. */
     private Lesson(String subject, String teacher, String day, int room, int durationMin,
-            boolean validated) {
+            int period, boolean validated) {
         this.subject = subject;
         this.teacher = teacher;
         this.day = day;
         this.room = room;
         this.durationMin = durationMin;
+        this.period = period;
     }
 
     /**
-     * Створює заняття з рядка CSV {@code subject;teacher;day;room;durationMin[;kind]}.
+     * Створює заняття з рядка CSV {@code subject;teacher;day;room;durationMin[;kind[;period]]}.
      * Без шостого поля створюється лекція (сумісність із файлами ЛР № 1–2).
      *
      * @param line рядок CSV без заголовка
@@ -61,7 +86,7 @@ public abstract sealed class Lesson permits Lecture, Practice {
     public static Lesson fromCsv(String line) {
         Objects.requireNonNull(line, "line");
         String[] f = line.split(";", -1);
-        if (f.length != FIELD_COUNT && f.length != FIELD_COUNT + 1) {
+        if (f.length < FIELD_COUNT || f.length > MAX_FIELD_COUNT) {
             throw new IllegalArgumentException(
                     "очікувалось " + FIELD_COUNT + " полів, отримано " + f.length);
         }
@@ -71,7 +96,11 @@ public abstract sealed class Lesson permits Lecture, Practice {
         int room = parseInt(f[3], "room");
         int duration = parseInt(f[4], "durationMin");
         LessonKind kind = f.length == FIELD_COUNT ? LessonKind.LECTURE : LessonKind.parse(f[5]);
-        return create(kind, subject, teacher, day, room, duration);
+        int period = f.length == MAX_FIELD_COUNT ? parseInt(f[6], "period") : NO_PERIOD;
+        if (f.length == MAX_FIELD_COUNT && period == NO_PERIOD) {
+            requirePeriodInRange(period);
+        }
+        return create(kind, subject, teacher, day, room, duration, period);
     }
 
     /**
@@ -87,10 +116,39 @@ public abstract sealed class Lesson permits Lecture, Practice {
      */
     public static Lesson create(LessonKind kind, String subject, String teacher, String day,
             int room, int durationMin) {
+        return create(kind, subject, teacher, day, room, durationMin, NO_PERIOD);
+    }
+
+    /**
+     * Фабрика за видом заняття з номером пари.
+     *
+     * @param kind вид заняття
+     * @param subject предмет
+     * @param teacher викладач
+     * @param day день
+     * @param room аудиторія
+     * @param durationMin тривалість
+     * @param period номер пари 1..8 або {@link #NO_PERIOD}
+     * @return об'єкт відповідного підтипу
+     */
+    public static Lesson create(LessonKind kind, String subject, String teacher, String day,
+            int room, int durationMin, int period) {
         return switch (Objects.requireNonNull(kind, "kind")) {
-            case LECTURE -> new Lecture(subject, teacher, day, room, durationMin);
-            case PRACTICE -> new Practice(subject, teacher, day, room, durationMin);
+            case LECTURE -> new Lecture(subject, teacher, day, room, durationMin, period);
+            case PRACTICE -> new Practice(subject, teacher, day, room, durationMin, period);
         };
+    }
+
+    static int requirePeriod(int period) {
+        return period == NO_PERIOD ? period : requirePeriodInRange(period);
+    }
+
+    static int requirePeriodInRange(int period) {
+        if (period < 1 || period > MAX_PERIOD) {
+            throw new IllegalArgumentException(
+                    "поле period має бути в межах 1.." + MAX_PERIOD + ": " + period);
+        }
+        return period;
     }
 
     static String requireText(String value, String name) {
@@ -152,6 +210,16 @@ public abstract sealed class Lesson permits Lecture, Practice {
         return durationMin;
     }
 
+    /** @return номер пари 1..8 або {@link #NO_PERIOD}, якщо не вказано */
+    public int period() {
+        return period;
+    }
+
+    /** @return {@code true}, якщо номер пари вказано */
+    public boolean hasPeriod() {
+        return period != NO_PERIOD;
+    }
+
     /** @return пара «аудиторія – тривалість» */
     public RoomDuration roomDuration() {
         return new RoomDuration(room, durationMin);
@@ -170,14 +238,15 @@ public abstract sealed class Lesson permits Lecture, Practice {
             return false;
         }
         Lesson o = (Lesson) other;
-        return room == o.room && durationMin == o.durationMin && subject.equals(o.subject)
+        return room == o.room && durationMin == o.durationMin && period == o.period
+                && subject.equals(o.subject)
                 && teacher.equals(o.teacher) && day.equals(o.day);
     }
 
     /** Хеш-код, узгоджений з {@link #equals(Object)}. */
     @Override
     public final int hashCode() {
-        return Objects.hash(getClass(), subject, teacher, day, room, durationMin);
+        return Objects.hash(getClass(), subject, teacher, day, room, durationMin, period);
     }
 
     /** Подання для звіту (формат ЛР № 1–2); не є форматом CSV. */

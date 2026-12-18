@@ -19,6 +19,21 @@ public final class Lecture extends Lesson {
         super(subject, teacher, day, room, durationMin);
     }
 
+    /**
+     * Створює лекцію з номером пари.
+     *
+     * @param subject предмет
+     * @param teacher викладач
+     * @param day день
+     * @param room аудиторія
+     * @param durationMin тривалість, хв
+     * @param period номер пари 1..8 або {@link Lesson#NO_PERIOD}
+     */
+    public Lecture(String subject, String teacher, String day, int room, int durationMin,
+            int period) {
+        super(subject, teacher, day, room, durationMin, period);
+    }
+
     @Override
     public LessonKind kind() {
         return LessonKind.LECTURE;

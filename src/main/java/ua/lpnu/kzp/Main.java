@@ -16,6 +16,8 @@ public final class Main {
 
     static final String DEFAULT_INPUT = "data/input.csv";
     static final String DEFAULT_OUTPUT = "out/report.txt";
+    static final String DEFAULT_DAY = "Понеділок";
+    static final int DEFAULT_ROOM = 112;
 
     private Main() {
     }
@@ -31,6 +33,9 @@ public final class Main {
     static int run(String[] args, PrintStream out, PrintStream err) {
         String input = DEFAULT_INPUT;
         String output = DEFAULT_OUTPUT;
+        String day = DEFAULT_DAY;
+        int room = DEFAULT_ROOM;
+        int top = ScheduleQueries.DEFAULT_TOP;
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--help", "-h" -> {
@@ -55,6 +60,28 @@ public final class Main {
                     }
                     output = args[++i];
                 }
+                case "--day", "--room", "--top" -> {
+                    if (i + 1 >= args.length) {
+                        err.println("Помилка: після " + args[i] + " потрібно вказати значення");
+                        return 2;
+                    }
+                    String option = args[i];
+                    String value = args[++i];
+                    try {
+                        switch (option) {
+                            case "--day" -> day = value;
+                            case "--room" -> room = Integer.parseInt(value);
+                            default -> top = Integer.parseInt(value);
+                        }
+                    } catch (NumberFormatException e) {
+                        err.println("Помилка: " + option + " очікує ціле число: " + value);
+                        return 2;
+                    }
+                    if (top < 0) {
+                        err.println("Помилка: --top не може бути від'ємним");
+                        return 2;
+                    }
+                }
                 default -> {
                     err.println("Невідомий аргумент: " + args[i]);
                     err.println(help());
@@ -64,7 +91,7 @@ public final class Main {
         }
         try {
             List<String> lines = Files.readAllLines(Path.of(input), StandardCharsets.UTF_8);
-            String report = ScheduleAnalyzer.analyze(lines).report(input);
+            String report = ScheduleAnalyzer.analyze(lines).report(input, day, room, top);
             out.print(report);
             Path outPath = Path.of(output);
             Path parent = outPath.toAbsolutePath().getParent();
@@ -87,8 +114,11 @@ public final class Main {
                   --version, -v    показати версію і номер збірки
                   --input <path>   вхідний CSV (типово data/input.csv)
                   --output <path>  файл звіту (типово out/report.txt)
-                Формат CSV (UTF-8, роздільник ';'): subject;teacher;day;room;durationMin[;kind]
-                kind: лекція | практика (типово лекція)""";
+                  --day <день>     день для фільтра (типово Понеділок)
+                  --room <номер>   аудиторія для пошуку (типово 112)
+                  --top <N>        кількість у top-N (типово 5, N >= 0)
+                Формат CSV (UTF-8, роздільник ';'): subject;teacher;day;room;durationMin[;kind[;period]]
+                kind: лекція | практика (типово лекція); period: номер пари 1..8""";
     }
 
     static String version() {
