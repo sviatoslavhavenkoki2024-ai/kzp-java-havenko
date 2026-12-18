@@ -1,4 +1,4 @@
-# Лабораторна робота № 1 – консольний звіт «Розклад занять» (варіант 3)
+# Розклад занять (варіант 3) – лабораторна робота № 2
 
 ## Призначення
 
@@ -30,11 +30,22 @@ subject;teacher;day;room;durationMin
 
 ```text
 mvnw.cmd verify
-java -jar target/kzp-schedule-1.0.0.jar --version
-java -jar target/kzp-schedule-1.0.0.jar
-java -jar target/kzp-schedule-1.0.0.jar --input data/input.csv --output out/report.txt
-java -jar target/kzp-schedule-1.0.0.jar --help
+java -jar target/kzp-schedule-1.1.0.jar --version
+java -jar target/kzp-schedule-1.1.0.jar
+java -jar target/kzp-schedule-1.1.0.jar --input data/input.csv --output out/report.txt
+java -jar target/kzp-schedule-1.1.0.jar --help
 ```
 
 На macOS та Ubuntu замість `mvnw.cmd` використовуйте `./mvnw`.
 Коди завершення: 0 – успіх, 1 – помилка читання/запису файла, 2 – хибні аргументи.
+
+## Модель даних (ЛР № 2)
+
+- `Lesson` – незмінний клас-сутність (`private final` поля, без сеттерів). Конструктор
+  перевіряє інваріанти: предмет, викладач і день не `null` і не порожні; аудиторія й
+  тривалість більші за 0. `Lesson.fromCsv(line)` розбирає один рядок CSV.
+- `RoomDuration` – record «аудиторія – тривалість» з перевіркою в компактному конструкторі.
+- `ScheduleAnalyzer` – цикл читання (додає номер рядка до повідомлення), показники, звіт.
+
+Відмінність від ЛР № 1: масив рядків `String[]` і перевірки в аналізаторі замінено
+об'єктами `Lesson`; формат CSV і текст звіту не змінилися.
