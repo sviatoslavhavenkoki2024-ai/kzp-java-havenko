@@ -1,4 +1,4 @@
-# Розклад занять (варіант 3) – лабораторна робота № 2
+# Розклад занять (варіант 3) – лабораторна робота № 3
 
 ## Призначення
 
@@ -8,11 +8,14 @@
 
 ## Формат входу
 
-UTF-8, один запис у рядку, поля розділені `;`, перший рядок – заголовок:
+UTF-8, один запис у рядку, поля розділені `;`, перший рядок – заголовок.
+Шосте поле `kind` (`лекція` або `практика`) необов'язкове: файли ЛР № 1–2 з п'ятьма
+полями читаються як лекції (`data/input-v1.csv`).
 
 ```text
-subject;teacher;day;room;durationMin
-Бази даних;Коваль І. П.;Вівторок;215;80
+subject;teacher;day;room;durationMin;kind
+Бази даних;Коваль І. П.;Вівторок;215;80;лекція
+Комп'ютерні мережі;Ткач О. С.;Середа;112;160;практика
 ```
 
 | Поле | Тип | Правило |
@@ -21,7 +24,8 @@ subject;teacher;day;room;durationMin
 | teacher | String | не порожнє |
 | day | String | не порожнє |
 | room | int | ціле > 0 |
-| durationMin | int | ціле > 0 |
+| durationMin | int | ціле > 0; для практики ≤ 160 |
+| kind | LessonKind | `лекція` / `практика`, необов'язкове |
 
 Показники: кількість коректних записів, сумарна тривалість, найменший номер
 аудиторії, найдовше заняття.
@@ -30,10 +34,10 @@ subject;teacher;day;room;durationMin
 
 ```text
 mvnw.cmd verify
-java -jar target/kzp-schedule-1.1.0.jar --version
-java -jar target/kzp-schedule-1.1.0.jar
-java -jar target/kzp-schedule-1.1.0.jar --input data/input.csv --output out/report.txt
-java -jar target/kzp-schedule-1.1.0.jar --help
+java -jar target/kzp-schedule-1.2.0.jar --version
+java -jar target/kzp-schedule-1.2.0.jar
+java -jar target/kzp-schedule-1.2.0.jar --input data/input.csv --output out/report.txt
+java -jar target/kzp-schedule-1.2.0.jar --help
 ```
 
 На macOS та Ubuntu замість `mvnw.cmd` використовуйте `./mvnw`.
@@ -49,3 +53,16 @@ java -jar target/kzp-schedule-1.1.0.jar --help
 
 Відмінність від ЛР № 1: масив рядків `String[]` і перевірки в аналізаторі замінено
 об'єктами `Lesson`; формат CSV і текст звіту не змінилися.
+
+## Ієрархія (ЛР № 3)
+
+```text
+Lesson (abstract sealed)  – спільні поля, інваріанти, equals/hashCode, fromCsv
+├── Lecture   – resourceNeed(): 60 місць, 1 проєктор
+└── Practice  – resourceNeed(): 16 місць і 16 комп'ютерів; тривалість ≤ 160 хв
+LessonKind (enum) – LECTURE «лекція», PRACTICE «практика»
+ResourceNeed (record) – місця, комп'ютери, проєктори; plus()
+```
+
+Звіт містить незмінні показники ЛР № 1–2 і новий розділ «Потреба в ресурсах»,
+обчислений поліморфним викликом `lesson.resourceNeed()` без перевірок типу.

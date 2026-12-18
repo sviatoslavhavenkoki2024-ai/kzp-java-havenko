@@ -87,7 +87,8 @@ public final class Main {
                   --version, -v    показати версію і номер збірки
                   --input <path>   вхідний CSV (типово data/input.csv)
                   --output <path>  файл звіту (типово out/report.txt)
-                Формат CSV (UTF-8, роздільник ';'): subject;teacher;day;room;durationMin""";
+                Формат CSV (UTF-8, роздільник ';'): subject;teacher;day;room;durationMin[;kind]
+                kind: лекція | практика (типово лекція)""";
     }
 
     static String version() {

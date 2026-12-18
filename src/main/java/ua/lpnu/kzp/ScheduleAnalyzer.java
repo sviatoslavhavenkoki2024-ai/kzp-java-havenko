@@ -10,8 +10,6 @@ import java.util.Locale;
  */
 public final class ScheduleAnalyzer {
 
-    static final String HEADER = "subject;teacher;day;room;durationMin";
-
     private final List<Lesson> lessons = new ArrayList<>();
     private final List<String> errors = new ArrayList<>();
 
@@ -28,7 +26,7 @@ public final class ScheduleAnalyzer {
         ScheduleAnalyzer analyzer = new ScheduleAnalyzer();
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
-            if (line.isBlank() || (i == 0 && line.strip().equalsIgnoreCase(HEADER))) {
+            if (line.isBlank() || (i == 0 && line.strip().startsWith("subject;"))) {
                 continue;
             }
             try {
@@ -101,6 +99,48 @@ public final class ScheduleAnalyzer {
         return best == null ? "немає" : best.toString();
     }
 
+    /**
+     * Сумарна потреба в ресурсах: поліморфний виклик {@link Lesson#resourceNeed()}
+     * без перевірок конкретного підтипу.
+     *
+     * @return сума потреб усіх занять
+     */
+    public ResourceNeed totalResourceNeed() {
+        ResourceNeed total = ResourceNeed.NONE;
+        for (Lesson l : lessons) {
+            total = total.plus(l.resourceNeed());
+        }
+        return total;
+    }
+
+    /**
+     * @param kind вид заняття
+     * @return кількість занять цього виду
+     */
+    public long count(LessonKind kind) {
+        long n = 0;
+        for (Lesson l : lessons) {
+            if (l.kind() == kind) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /**
+     * Скорочене позначення підтипу. Демонструє sealed-ієрархію: switch без default,
+     * компілятор перевіряє, що оброблено всі дозволені підтипи.
+     *
+     * @param lesson заняття
+     * @return «Л» для лекції або «П» для практики
+     */
+    static String marker(Lesson lesson) {
+        return switch (lesson) {
+            case Lecture lecture -> "Л";
+            case Practice practice -> "П";
+        };
+    }
+
     /** @return незмінна копія повідомлень про помилки */
     public List<String> errors() {
         return List.copyOf(errors);
@@ -126,6 +166,19 @@ public final class ScheduleAnalyzer {
         for (String e : errors) {
             sb.append("  - ").append(e).append('\n');
         }
+        // Розділ ЛР № 3 додається після незмінної частини звіту ЛР № 1–2.
+        sb.append("Потреба в ресурсах:\n");
+        for (LessonKind k : LessonKind.values()) {
+            sb.append("  ").append(k.label()).append(": ").append(count(k)).append('\n');
+        }
+        for (Lesson l : lessons) {
+            ResourceNeed n = l.resourceNeed();
+            sb.append(String.format(Locale.ROOT, "  [%s] %s: місць %d, комп'ютерів %d, проєкторів %d%n",
+                    marker(l), l.subject(), n.seats(), n.computers(), n.projectors()));
+        }
+        ResourceNeed t = totalResourceNeed();
+        sb.append(String.format(Locale.ROOT, "  Разом: місць %d, комп'ютерів %d, проєкторів %d%n",
+                t.seats(), t.computers(), t.projectors()));
         return sb.toString();
     }
 }
