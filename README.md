@@ -1,4 +1,4 @@
-# Розклад занять (варіант 3) – лабораторна робота № 4
+# Розклад занять (варіант 3) – лабораторна робота № 5
 
 ## Призначення
 
@@ -36,15 +36,16 @@ subject;teacher;day;room;durationMin;kind;period
 
 ```text
 mvnw.cmd verify
-java -jar target/kzp-schedule-1.3.0.jar --version
-java -jar target/kzp-schedule-1.3.0.jar
-java -jar target/kzp-schedule-1.3.0.jar --input data/input.csv --output out/report.txt
-java -jar target/kzp-schedule-1.3.0.jar --day Середа --room 214 --top 3
-java -jar target/kzp-schedule-1.3.0.jar --help
+java -jar target/kzp-schedule-1.4.0.jar --version
+java -jar target/kzp-schedule-1.4.0.jar
+java -jar target/kzp-schedule-1.4.0.jar --input data/input.csv --output out/report.txt
+java -jar target/kzp-schedule-1.4.0.jar --day Середа --room 214 --top 3
+java -jar target/kzp-schedule-1.4.0.jar --export out/lessons.csv
+java -jar target/kzp-schedule-1.4.0.jar --help
 ```
 
 На macOS та Ubuntu замість `mvnw.cmd` використовуйте `./mvnw`.
-Коди завершення: 0 – успіх, 1 – помилка читання/запису файла, 2 – хибні аргументи.
+Коди завершення: 0 – успіх, 1 – помилка читання/запису вхідного файла чи звіту, 2 – хибні аргументи, 3 – помилка збереження CSV (`DataStorageException`).
 
 ## Модель даних (ЛР № 2)
 
@@ -83,3 +84,22 @@ ResourceNeed (record) – місця, комп'ютери, проєктори; p
 | top-N | `topByPeriod(lessons, n)` | `sorted(пара ↓, предмет ↑)` → `limit(n)` | `List<Lesson>` |
 | Optional | `findByRoom(lessons, room)` | `filter(room)` → `findFirst` | `Optional<Lesson>` |
 | ★ | `countByDayAndTeacher(lessons)` | `groupingBy(day, groupingBy(teacher, counting))` | `Map<String, Map<String, Long>>` |
+
+## Збереження в CSV (ЛР № 5)
+
+- `Repository<T>` – `add`, `all()` (незмінний знімок), `find(Predicate<? super T>)`.
+- `@CsvColumn("назва")` – `@Retention(RUNTIME)`, `@Target(FIELD)`.
+- `CsvExporter` – рефлексивний експорт будь-якого класу з `@CsvColumn`; стовпці
+  відсортовано за Java-назвами полів; екранування `,`, `"`, перенесень рядка; UTF-8.
+- `CsvParser` – розбір CSV з полями в лапках, зокрема багаторядковими.
+- `LessonRecord` – предмет, викладач, день, пара, аудиторія; ключ – предмет + день + пара.
+- `DataStorageException` – перевірюваний виняток зі збереженою причиною.
+
+Програма записує `out/lessons.csv`, читає його назад і перевіряє round-trip:
+
+```text
+день,пара,аудиторія,предмет,викладач
+Понеділок,1,301,Кросплатформні засоби програмування,Олексів М. В.
+П'ятниця,8,305,"Алгоритми, структури даних",Гнатюк Р. В.
+П'ятниця,5,214,"Практикум ""Git, CI і Maven""",Олексів М. В.
+```

@@ -69,6 +69,18 @@ class MainTest {
     }
 
     @Test
+    void exportFailureReturnsStorageError() throws Exception {
+        Path in = tmp.resolve("in.csv");
+        Files.writeString(in, "subject;teacher;day;room;durationMin;kind;period\n"
+                + "БД;Коваль;Середа;10;90;лекція;2\n", StandardCharsets.UTF_8);
+        Path dir = Files.createDirectory(tmp.resolve("export-dir"));
+        int code = Main.run(new String[] {"--input", in.toString(), "--output",
+            tmp.resolve("r.txt").toString(), "--export", dir.toString()}, out, err);
+        assertEquals(3, code);
+        assertTrue(errBuf.toString(StandardCharsets.UTF_8).contains("причина"));
+    }
+
+    @Test
     void missingFileReturnsError() {
         int code = Main.run(new String[] {"--input", tmp.resolve("nope.csv").toString()}, out, err);
         assertEquals(1, code);

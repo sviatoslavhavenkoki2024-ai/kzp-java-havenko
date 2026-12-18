@@ -17,6 +17,7 @@ public final class Main {
     static final String DEFAULT_INPUT = "data/input.csv";
     static final String DEFAULT_OUTPUT = "out/report.txt";
     static final String DEFAULT_DAY = "Понеділок";
+    static final String DEFAULT_EXPORT = "out/lessons.csv";
     static final int DEFAULT_ROOM = 112;
 
     private Main() {
@@ -36,6 +37,7 @@ public final class Main {
         String day = DEFAULT_DAY;
         int room = DEFAULT_ROOM;
         int top = ScheduleQueries.DEFAULT_TOP;
+        String export = DEFAULT_EXPORT;
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--help", "-h" -> {
@@ -59,6 +61,13 @@ public final class Main {
                         return 2;
                     }
                     output = args[++i];
+                }
+                case "--export" -> {
+                    if (i + 1 >= args.length) {
+                        err.println("Помилка: після --export потрібно вказати шлях");
+                        return 2;
+                    }
+                    export = args[++i];
                 }
                 case "--day", "--room", "--top" -> {
                     if (i + 1 >= args.length) {
@@ -91,7 +100,9 @@ public final class Main {
         }
         try {
             List<String> lines = Files.readAllLines(Path.of(input), StandardCharsets.UTF_8);
-            String report = ScheduleAnalyzer.analyze(lines).report(input, day, room, top);
+            ScheduleAnalyzer analyzer = ScheduleAnalyzer.analyze(lines);
+            String report = analyzer.report(input, day, room, top)
+                    + LessonStorage.exportAndVerify(analyzer.lessons(), Path.of(export));
             out.print(report);
             Path outPath = Path.of(output);
             Path parent = outPath.toAbsolutePath().getParent();
@@ -104,6 +115,10 @@ public final class Main {
         } catch (IOException e) {
             err.println("Помилка вводу-виводу: " + e.getMessage());
             return 1;
+        } catch (DataStorageException e) {
+            err.println("Помилка збереження: " + e.getMessage()
+                    + (e.getCause() == null ? "" : " (причина: " + e.getCause() + ")"));
+            return 3;
         }
     }
 
@@ -117,6 +132,8 @@ public final class Main {
                   --day <день>     день для фільтра (типово Понеділок)
                   --room <номер>   аудиторія для пошуку (типово 112)
                   --top <N>        кількість у top-N (типово 5, N >= 0)
+                  --export <path>  CSV-експорт LessonRecord (типово out/lessons.csv)
+                Коди завершення: 0 успіх, 1 ввід-вивід, 2 аргументи, 3 збереження CSV
                 Формат CSV (UTF-8, роздільник ';'): subject;teacher;day;room;durationMin[;kind[;period]]
                 kind: лекція | практика (типово лекція); period: номер пари 1..8""";
     }
