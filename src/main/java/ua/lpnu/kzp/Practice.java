@@ -22,7 +22,22 @@ public final class Practice extends Lesson {
      * @throws IllegalArgumentException якщо тривалість більша за 160 хв
      */
     public Practice(String subject, String teacher, String day, int room, int durationMin) {
-        super(subject, teacher, day, room, durationMin);
+        this(subject, teacher, day, room, durationMin, NO_PERIOD);
+    }
+
+    /**
+     * Створює практичне заняття з номером пари.
+     *
+     * @param subject предмет
+     * @param teacher викладач
+     * @param day день
+     * @param room аудиторія
+     * @param durationMin тривалість, хв (1..160)
+     * @param period номер пари 1..8 або {@link Lesson#NO_PERIOD}
+     */
+    public Practice(String subject, String teacher, String day, int room, int durationMin,
+            int period) {
+        super(subject, teacher, day, room, durationMin, period);
         if (durationMin > MAX_DURATION_MIN) {
             throw new IllegalArgumentException(
                     "практика не може тривати понад " + MAX_DURATION_MIN + " хв: " + durationMin);

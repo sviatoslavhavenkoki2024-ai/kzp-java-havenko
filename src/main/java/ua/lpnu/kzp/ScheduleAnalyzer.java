@@ -1,6 +1,10 @@
 package ua.lpnu.kzp;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.IntSummaryStatistics;
+import java.util.Map;
+import java.util.Optional;
 import java.util.List;
 import java.util.Locale;
 
@@ -66,31 +70,20 @@ public final class ScheduleAnalyzer {
 
     /** @return сумарна тривалість у хвилинах */
     public long totalDuration() {
-        long sum = 0;
-        for (Lesson l : lessons) {
-            sum += l.durationMin();
-        }
-        return sum;
+        return lessons.stream().mapToLong(Lesson::durationMin).sum();
     }
 
     /** @return найменший номер аудиторії або -1, якщо записів немає */
     public int minRoom() {
-        int min = Integer.MAX_VALUE;
-        for (Lesson l : lessons) {
-            min = Math.min(min, l.room());
-        }
-        return lessons.isEmpty() ? -1 : min;
+        return lessons.stream().mapToInt(Lesson::room).min().orElse(-1);
     }
 
     /** @return найдовше заняття (перше при рівності) або {@code null} */
     public Lesson longest() {
-        Lesson best = null;
-        for (Lesson l : lessons) {
-            if (best == null || l.durationMin() > best.durationMin()) {
-                best = l;
-            }
-        }
-        return best;
+        // max() при рівності залишає перший елемент – як цикл у ЛР № 1–3.
+        return lessons.stream()
+                .max(Comparator.comparingInt(Lesson::durationMin))
+                .orElse(null);
     }
 
     /** @return опис найдовшого заняття або "немає" */
@@ -106,11 +99,9 @@ public final class ScheduleAnalyzer {
      * @return сума потреб усіх занять
      */
     public ResourceNeed totalResourceNeed() {
-        ResourceNeed total = ResourceNeed.NONE;
-        for (Lesson l : lessons) {
-            total = total.plus(l.resourceNeed());
-        }
-        return total;
+        return lessons.stream()
+                .map(Lesson::resourceNeed)
+                .reduce(ResourceNeed.NONE, ResourceNeed::plus);
     }
 
     /**
@@ -118,13 +109,7 @@ public final class ScheduleAnalyzer {
      * @return кількість занять цього виду
      */
     public long count(LessonKind kind) {
-        long n = 0;
-        for (Lesson l : lessons) {
-            if (l.kind() == kind) {
-                n++;
-            }
-        }
-        return n;
+        return lessons.stream().filter(l -> l.kind() == kind).count();
     }
 
     /**
@@ -180,5 +165,49 @@ public final class ScheduleAnalyzer {
         sb.append(String.format(Locale.ROOT, "  Разом: місць %d, комп'ютерів %d, проєкторів %d%n",
                 t.seats(), t.computers(), t.projectors()));
         return sb.toString();
+    }
+
+    /**
+     * Звіт ЛР № 4: попередній звіт + результати п'яти Stream-запитів і Optional-пошуку.
+     *
+     * @param source назва джерела
+     * @param day день для фільтра
+     * @param room аудиторія для пошуку
+     * @param top кількість елементів top-N
+     * @return текст звіту
+     */
+    public String report(String source, String day, int room, int top) {
+        StringBuilder sb = new StringBuilder(report(source));
+        sb.append("Запити Stream API:\n");
+        List<Lesson> ofDay = ScheduleQueries.byDay(lessons, day);
+        sb.append("  1) Заняття дня «").append(day).append("»: ").append(ofDay.size()).append('\n');
+        ofDay.forEach(l -> sb.append("     - пара ").append(periodText(l)).append(": ")
+                .append(l).append('\n'));
+        sb.append("  2) Предмети: ")
+                .append(String.join(", ", ScheduleQueries.subjectNames(lessons))).append('\n');
+        sb.append("  3) Кількість занять за викладачем:\n");
+        ScheduleQueries.countByTeacher(lessons).forEach((teacher, n) ->
+                sb.append("     ").append(teacher).append(": ").append(n).append('\n'));
+        IntSummaryStatistics st = ScheduleQueries.periodStatistics(lessons);
+        sb.append(st.getCount() == 0
+                ? "  4) Номер пари: немає даних\n"
+                : String.format(Locale.ROOT,
+                        "  4) Номер пари: кількість %d, мін %d, макс %d, середнє %.2f%n",
+                        st.getCount(), st.getMin(), st.getMax(), st.getAverage()));
+        sb.append("  5) Top-").append(top).append(" (пара ↓, предмет ↑):\n");
+        ScheduleQueries.topByPeriod(lessons, top).forEach(l -> sb.append("     - пара ")
+                .append(l.period()).append(": ").append(l.subject()).append('\n'));
+        Optional<Lesson> found = ScheduleQueries.findByRoom(lessons, room);
+        sb.append("  Пошук за аудиторією ").append(room).append(": ")
+                .append(found.map(Lesson::toString).orElse("не знайдено")).append('\n');
+        sb.append("  * День → викладач → кількість:\n");
+        Map<String, Map<String, Long>> nested = ScheduleQueries.countByDayAndTeacher(lessons);
+        nested.forEach((d, byTeacher) -> sb.append("     ").append(d).append(": ")
+                .append(byTeacher).append('\n'));
+        return sb.toString();
+    }
+
+    private static String periodText(Lesson l) {
+        return l.hasPeriod() ? String.valueOf(l.period()) : "?";
     }
 }
